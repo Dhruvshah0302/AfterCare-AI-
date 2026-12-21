@@ -48,4 +48,10 @@ def ask_llm(system: str, messages: list[dict]) -> str:
         else:
             lc_messages.append(AIMessage(content = m["content"]))
     result = llm.invoke(lc_messages)
+    
+    
+    usage = result.usage_metadata or {}
+    tokens_in = usage.get("input_tokens",0)
+    tokens_out = usage.get("output_tokens",0)
+    print(f"[LLM] {MODEL} in={tokens_in} out={tokens_out}")
     return result.content

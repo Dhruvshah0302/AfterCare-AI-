@@ -3,6 +3,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 LINK_LIFETIME = timedelta(days=30)
+VOICE_SESSION_LIFETIME = timedelta(minutes=15)
+
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)

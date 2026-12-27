@@ -71,3 +71,8 @@ class ChatRequest(BaseModel):
 
 class ChatReply(BaseModel):
     reply: str
+    
+class VoiceSessionCreated(BaseModel):
+    voice_session_id : str
+    expires_at: datetime
+    

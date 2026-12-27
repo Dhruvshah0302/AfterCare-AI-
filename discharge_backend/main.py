@@ -5,12 +5,12 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 import os
 from datetime import timezone
-from links import LINK_LIFETIME, hash_token, new_token, utc_now
+from links import LINK_LIFETIME, VOICE_SESSION_LIFETIME, hash_token, new_token, utc_now
 from chat import ask_llm, build_system_prompt
 
 import schemas
 from database import get_db
-from models import SECTION_COLUMNS, DischargeSummary, ShareLink
+from models import SECTION_COLUMNS, DischargeSummary, ShareLink, VoiceSession
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 app = FastAPI(title="Discharge Summary Corpus API")
@@ -181,4 +181,27 @@ def chat_with_summary(token:str, body:schemas.ChatRequest, db: Session = Depends
     
     return {"reply" : reply}
     
+@app.post(
+    "patient/{token}/voice_session",
+    response_model=schemas.VoiceSessionCreated,
+    status_code= 201,
+)
+def create_voice_session(token: str, db:Session = Depends(get_db)):
+    link = get_valid_link(token, db)
     
+    session_id = new_token()
+    now = utc_now()
+    expires_at = min(now + VOICE_SESSION_LIFETIME, link.expires_at)
+    
+    db.add(VoiceSession(
+        link_id = link.id,
+        session_hash = hash_token(session_id),
+        created_at = now,
+        expires_at = expires_at
+    ))
+    db.commit()
+    
+    return {
+        "voice_session_id": session_id,
+        "expires_at": expires_at.replace
+    }

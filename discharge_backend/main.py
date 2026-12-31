@@ -1,13 +1,15 @@
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 import os
 from datetime import timezone
 from links import LINK_LIFETIME, VOICE_SESSION_LIFETIME, hash_token, new_token, utc_now
-from chat import ask_llm, build_system_prompt
-
+from chat import MODEL, ask_llm, ask_llm_stream, build_system_prompt, build_voice_system_prompt
+import json 
+import secrets 
+import time
 import schemas
 from database import get_db
 from models import SECTION_COLUMNS, DischargeSummary, ShareLink, VoiceSession
@@ -134,16 +136,35 @@ def create_share_link(summary_id: int, db: Session = Depends(get_db)):
         "expires_at": link.expires_at.replace(tzinfo=timezone.utc),
     }
 
+def check_link_active(link: ShareLink) -> None:
+    if link.revoked_at is not None:
+      raise HTTPException(status_code= 410, detail= "This link has been cancelled")
+    if link.expires_at <= utc_now():
+        raise HTTPException(status_code=410, detail= "This link has been expired")  
 
 def get_valid_link(token: str, db: Session) -> ShareLink:
     link = db.scalar(select(ShareLink).where(ShareLink.token_hash == hash_token(token)))
-    if link is None: 
-        raise HTTPException(status_code=404, detail="This link is not valid.")
-    if link.revoked_at is not None:
-        raise HTTPException(status_code=410, detail="This link has been cancelled.")
-    if link.expires_at <= utc_now():
-        raise HTTPException(status_code=410, detail="This link has expired.")
-    return link
+    if link is None:
+        raise HTTPException(status_code= 404, detail= "This link is not valid")
+    check_link_active(link)
+    return link 
+
+def get_link_for_voice_session(session_id: str | None, db: Session) -> ShareLink:
+    if not session_id:
+        raise HTTPException(status_code= 404, detail= "Voice session not found")
+    voice = db.scalar(select(VoiceSession).where(VoiceSession.session_hash == hash_token(session_id)))
+    if voice is None:
+        raise HTTPException(status_code= 404, detail= " Voice Session not found")
+    if voice.expires_at <= utc_now():
+        raise HTTPException(status_code= 410, detail= "Voice Session  Expired")
+    check_link_active(voice.link)
+    return voice.link
+
+def verify_voice_secret(authorization: str | None = Header(default= None)) -> None:
+    expected = os.getenv("VOICE_LLM_SECRET", "")
+    if not expected or not secrets.compare_digest(authorization or "", f"Bearer {expected}"):
+        raise HTTPException(status_code=401, detail= "Unauthorized")
+    
 
 
 @app.get("/patient/{token}", response_model=schemas.PatientView)
@@ -182,7 +203,7 @@ def chat_with_summary(token:str, body:schemas.ChatRequest, db: Session = Depends
     return {"reply" : reply}
     
 @app.post(
-    "patient/{token}/voice_session",
+    "/patient/{token}/voice_session",
     response_model=schemas.VoiceSessionCreated,
     status_code= 201,
 )
@@ -203,5 +224,54 @@ def create_voice_session(token: str, db:Session = Depends(get_db)):
     
     return {
         "voice_session_id": session_id,
-        "expires_at": expires_at.replace
+        "expires_at": expires_at.replace(tzinfo=timezone.utc),
     }
+
+FALLBACK_VOICE_REPLY = "Sorry! I couldn't answer that ju8st now. Could you say it again ?"
+
+def sse_chunk(text: str | None = None, finish: str | None = None) -> str:
+    chunk = {
+        "id": "chatcmpl-voice",
+        "object" : "chat.completetion.chunk",
+        "created" : int(time.time()),
+        "model" : MODEL,
+        "choices" : [{
+            "index" : 0,
+            "delta" : {"content": text } if text is not None else {},
+            "finish_reason" : finish,
+        }],
+    }
+    return f"data: {json.dumps(chunk)}\n\n"
+
+@app.post("/v1/chat/completions", dependencies=[Depends(verify_voice_secret)])
+def voive_chat_completions(body: schemas.VoiceChatRequest, db: Session = Depends(get_db)):
+    extra = body.elevenlabs_extra_body or {}
+    link = get_link_for_voice_session(extra.get("voice_session_id"), db)
+    system = build_voice_system_prompt(link.summary)
+    
+    history = [
+        {"role": m["role"], "content": m["content"]}
+        for m in body.messages
+        if m.get("role") in ("user", "assistant")
+        and isinstance(m.get("content"), str)
+        and m["content"].strip()
+    ]
+    history = history[-MAX_HISTORY:]
+    while history and history[0]["role"] != "user":
+        history.pop(0)
+
+    def stream():
+        sent_any = False
+        try:
+            if history:
+                for piece in ask_llm_stream(system, history):
+                    sent_any = True
+                    yield sse_chunk(piece)
+        except Exception as exc:
+            print(f"voice stream failed: {exc!r}")
+        if not sent_any:
+            yield sse_chunk(FALLBACK_VOICE_REPLY)
+        yield sse_chunk(finish="stop")
+        yield "data: [DONE]\n\n"
+        
+    return StreamingResponse(stream(), media_type="text/event-stream")

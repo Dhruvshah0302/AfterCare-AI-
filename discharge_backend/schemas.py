@@ -76,3 +76,14 @@ class VoiceSessionCreated(BaseModel):
     voice_session_id : str
     expires_at: datetime
     
+class VoiceChatRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    messages: list[dict]
+    elevenlabs_extra_body: dict | None = None
+    
+class VoicecSessionCreated(BaseModel):
+    voice_session_id: str
+    conversation_token: str
+    expires_at: datetime
+    

@@ -82,7 +82,7 @@ class VoiceChatRequest(BaseModel):
     messages: list[dict]
     elevenlabs_extra_body: dict | None = None
     
-class VoicecSessionCreated(BaseModel):
+class VoiceSessionCreated(BaseModel):
     voice_session_id: str
     conversation_token: str
     expires_at: datetime

@@ -8,6 +8,7 @@ from datetime import timezone
 from links import LINK_LIFETIME, VOICE_SESSION_LIFETIME, hash_token, new_token, utc_now
 from chat import MODEL, ask_llm, ask_llm_stream, build_system_prompt, build_voice_system_prompt
 import json 
+import httpx
 import secrets 
 import time
 import schemas
@@ -201,29 +202,56 @@ def chat_with_summary(token:str, body:schemas.ChatRequest, db: Session = Depends
         raise HTTPException(status_code=503, detail= "The assistant is not available now. Please try later")
     
     return {"reply" : reply}
+
+
+ELEVENLABS_TOKEN_URL = "https://api.elevenlabs.io/v1/convai/conversation/token"
+
+
+def get_elevenlabs_conversation_token() -> str:
+    api_key = os.getenv("ELEVENLABS_API_KEY")
+    agent_id = os.getenv("ELEVENLABS_AGENT_ID")
+    if not api_key or not agent_id:
+        raise HTTPException(status_code=503, detail="Voice is not set up yet.")
+    try:
+        response = httpx.get(
+            ELEVENLABS_TOKEN_URL,
+            params={"agent_id": agent_id},
+            headers={"xi-api-key": api_key},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json()["token"]
+    except Exception as exc:
+        print(f"ElevenLabs token request failed: {exc!r}")
+        raise HTTPException(
+            status_code=503,
+            detail="Voice calls aren't available right now. Please try again later.",
+        )
     
 @app.post(
-    "/patient/{token}/voice_session",
+    "/patient/{token}/voice-session",
     response_model=schemas.VoiceSessionCreated,
-    status_code= 201,
+    status_code=201,
 )
-def create_voice_session(token: str, db:Session = Depends(get_db)):
+def create_voice_session(token: str, db: Session = Depends(get_db)):
     link = get_valid_link(token, db)
-    
+    conversation_token = get_elevenlabs_conversation_token()
+
     session_id = new_token()
     now = utc_now()
     expires_at = min(now + VOICE_SESSION_LIFETIME, link.expires_at)
-    
+
     db.add(VoiceSession(
-        link_id = link.id,
-        session_hash = hash_token(session_id),
-        created_at = now,
-        expires_at = expires_at
+        link_id=link.id,
+        session_hash=hash_token(session_id),
+        created_at=now,
+        expires_at=expires_at,
     ))
     db.commit()
-    
+
     return {
         "voice_session_id": session_id,
+        "conversation_token": conversation_token,
         "expires_at": expires_at.replace(tzinfo=timezone.utc),
     }
 

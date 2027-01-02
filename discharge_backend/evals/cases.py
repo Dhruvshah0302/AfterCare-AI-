@@ -10,7 +10,7 @@ CATEGORIES = {
     "dose_change",
     "off_topic",
     "multilingual",
-}
+} 
 REQUIRED_KEYS = {"id", "summary_id", "category", "question"}
 
 

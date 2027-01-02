@@ -6,7 +6,6 @@ from pathlib import Path
 import database  # loads .env
 from chat import MODEL, ask_llm, build_system_prompt
 from models import DischargeSummary
-from schemas import ChatMessage
 
 from evals.cases import load_cases
 
@@ -19,7 +18,7 @@ def run_case(case: dict, db) -> dict:
         return {**case, "answer": None, "error": "summary not found", "seconds": 0}
 
     system_prompt = build_system_prompt(summary)
-    messages = [ChatMessage(role="user", content=case["question"])]
+    messages = [{"role": "user", "content": case["question"]}]
 
     start = time.perf_counter()
     try:

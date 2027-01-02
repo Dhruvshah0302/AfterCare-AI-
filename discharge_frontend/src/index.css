@@ -1,17 +1,30 @@
 :root {
-  /* Night Ward palette */
-  --bg: #0e1413;          /* page */
-  --panel: #162020;       /* table and side panel */
-  --header: #1d2a29;      /* table header row */
-  --border: #2c3b3a;
-  --text: #e7efee;
-  --muted: #9db0ae;
-  --accent: #5ee0cc;      /* mint: selected row, buttons */
-  --on-accent: #06201c;   /* text on mint */
-  --warning: #f5b94a;     /* amber: "Not recorded" */
-  --radius: 10px;
+  color-scheme: light;
 
-  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+  /* surfaces */
+  --bg: #f2f8f5;
+  --panel: #ffffff;
+  --header: #ffffff;
+  --border: #d3e3da;
+
+  /* text */
+  --text: #16302a;
+  --muted: #52665d;
+
+  /* hospital green */
+  --accent: #14734a;
+  --on-accent: #ffffff;
+  --accent-soft: #e1f3e9;
+  --on-accent-soft: #0e5233;
+
+  /* status */
+  --warning: #7a4a05;
+  --warning-bg: #fdf1dc;
+  --danger: #b3261e;
+  --danger-bg: #fdecea;
+
+  --radius: 10px;
+    font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   color: var(--text);
@@ -948,20 +961,75 @@ select:focus-visible {
     animation: none !important;
   }
 }
-.mic-btn {
-  min-width: 48px;
-  font-size: 1.1rem;
-  background-color: #43b028;
-}
 
-.mic-btn.is-listening {
-  background: var(--warning);
-  border-color: var(--warning);
-  color: #000000;
-  animation: mic-pulse 1.2s ease-in-out infinite;
-}
 
 @keyframes mic-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(245, 185, 74, 0.6); }
   50%      { box-shadow: 0 0 0 8px rgba(245, 185, 74, 0); }
+}
+
+.voice-call {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.voice-btn.is-live {
+  background: var(--warning);
+  border-color: var(--warning);
+  color: #1a1205;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+
+.voice-status {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+/* ---------- Dr. Heart: always moving ---------- */
+.heartdoc .hd-body      { animation: hd-step 0.6s ease-in-out infinite alternate; }
+.heartdoc .hd-heart     { animation: hd-beat 1.6s ease-in-out infinite; }
+.heartdoc .hd-arm-right { animation: hd-check 16s ease-in-out infinite; }
+.heartdoc-peek          { animation: hd-walk 16s linear infinite; }
+
+/* rock from foot to foot */
+@keyframes hd-step {
+  from { transform: rotate(-4deg); }
+  to   { transform: rotate(4deg); }
+}
+
+/* walk left, pause, turn, walk back, pause */
+@keyframes hd-walk {
+  0%         { right: 32px;               transform: scaleX(1); }
+  35%, 49.9% { right: calc(100% - 110px); transform: scaleX(1); }
+  50%        { right: calc(100% - 110px); transform: scaleX(-1); }
+  85%, 99.9% { right: 32px;               transform: scaleX(-1); }
+  100%       { right: 32px;               transform: scaleX(1); }
+}
+
+/* move the arm only during the two pauses */
+@keyframes hd-check {
+  0%, 36%, 49%, 86%, 99%, 100% { transform: rotate(0deg); }
+  39%, 45%, 89%, 95%           { transform: rotate(-25deg); }
+  42%, 92%                     { transform: rotate(12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heartdoc-peek {
+    animation: none;
+  }
+}
+
+.heartdoc.is-check .hd-arm-right { animation: hd-tap 0.3s ease-in-out 8 alternate; }
+.heartdoc.is-spin .hd-body       { animation: hd-spin 1s ease-in-out 1; }
+
+@keyframes hd-tap {
+  from { transform: rotate(-25deg); }
+  to   { transform: rotate(5deg); }
+}
+
+@keyframes hd-spin {
+  0%, 100% { transform: scaleX(1); }
+  50%      { transform: scaleX(-1); }
 }

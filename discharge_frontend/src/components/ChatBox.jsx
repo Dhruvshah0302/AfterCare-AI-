@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { apiPost } from "../api";
 import HeartDoc from "./HeartDoc";
+import VoiceCall from "./VoiceCall";
 
 const SpeechRecognition =
   typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -119,7 +120,11 @@ export default function ChatBox({ token }) {
       </div>
 
       {error && <p className="share-error" role="alert">{error}</p>}
-
+      
+      <VoiceCall
+        token={token}
+        onTranscript={(m) => setMessages((prev) => [...prev, m])}
+      />
       <form className="chat-form" onSubmit={handleSubmit}>
         <label htmlFor="chat-input" className="visually-hidden">Your question</label>
         <input
@@ -130,7 +135,7 @@ export default function ChatBox({ token }) {
           maxLength={1000}
           autoComplete="off"
         />
-        {SpeechRecognition && (
+        {/* {SpeechRecognition && (
           <button
             type="button"
             className={`btn mic-btn${listening ? " is-listening" : ""}`}
@@ -141,7 +146,7 @@ export default function ChatBox({ token }) {
           >
             {listening ? "■" : "🗣️"}
           </button>
-        )}
+        )} */}
         <button className="btn btn-primary" disabled={sending || !input.trim()}>
           Send
         </button>

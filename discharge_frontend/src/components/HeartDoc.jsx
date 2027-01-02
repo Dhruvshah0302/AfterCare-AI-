@@ -1,28 +1,34 @@
 import { useEffect, useId, useState } from "react";
 
-const ACTIVITIES = ["idle", "checking", "sitting", "talking", "explaining"];
+const ACTIVITIES = [
+  { name: "wave", ms: 2400 },
+  { name: "bounce", ms: 1500 },
+  { name: "jump", ms: 900 },
+  { name: "wiggle", ms: 1800 },
+  { name: "heartbeat", ms: 2400 },
+  { name: "check", ms: 2400 },
+  { name: "spin", ms: 1000 },
+];
 const HEART = "M50 88 C20 66 8 48 8 32 C8 18 19 8 32 8 C40 8 46 12 50 19 C54 12 60 8 68 8 C81 8 92 18 92 32 C92 48 80 66 50 88 Z";
 
-export default function HeartDoc({ size = 80, className = "" }) {
-  const [activity, setActivity] = useState("explaining");
+export default function HeartDoc({ size = 72, className = "" }) {
   const uid = "hd" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const [activity, setActivity] = useState(ACTIVITIES[0]);
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      setActivity((prev) => {
-        let next = prev;
-        while (next === prev) {
-          next = ACTIVITIES[Math.floor(Math.random() * ACTIVITIES.length)];
-        }
-        return next;
-      });
-    }, 4000);
-    return () => clearInterval(id);
-  }, []);
+useEffect(() => {
+  const timer = setTimeout(() => {
+    setActivity((prev) => {
+      const others = ACTIVITIES.filter((a) => a.name !== prev.name);
+      return others[Math.floor(Math.random() * others.length)];
+    });
+  }, activity.ms);
+
+  return () => clearTimeout(timer);
+}, [activity]);
 
   return (
     <svg
-      className={`heartdoc is-${activity} ${className}`}
+      className={`heartdoc is-${activity.name} ${className}`}
       viewBox="0 0 130 130"
       width={size}
       height={size}
